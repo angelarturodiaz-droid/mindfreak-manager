@@ -132,7 +132,10 @@ export function NewExpenseForm({
   const step1Done = Boolean(snap.description?.trim() && snap.expense_date);
   const step2Done = subtotalNum > 0;
   const step3Warn = Boolean(summary && (summary.blocked || (summary.foreignReview && !summary.foreign)));
-  const step3Done = Boolean(summary && !summary.loading && !step3Warn);
+  // El ✓ del paso 3 solo cuando el cálculo ya tiene con qué hacerse: monto y (proveedor o paso revisado).
+  const step3Done = Boolean(
+    summary && !summary.loading && !step3Warn && step2Done && (snap.supplier_id || visited.has(3)),
+  );
   const step4Done = visited.has(4) || paymentMethod !== "";
   const line1 = [
     snap.description?.trim() || "Sin descripción",
