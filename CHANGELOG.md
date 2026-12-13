@@ -1,5 +1,16 @@
 # CHANGELOG — Mindfreak Manager
 
+## Formulario de gasto por pasos (2026-12-13)
+
+- Nuevo gasto en 4 pasos numerados (Qué es y a quién · Monto · Impuestos y retención · Pago) con **Resumen** fijo a la
+  derecha (montos, retenciones, lo que se le paga al proveedor, cómo se paga y el botón Crear gasto). Banco del
+  proveedor plegado en «Más datos»; textos largos pasados a ⓘ. Editar gasto con el mismo orden.
+- Nuevo y editar gasto: si sale un error al guardar ya no se borra lo escrito (envío sin el reinicio automático de
+  React 19).
+- Detalle del gasto: en pagos al exterior el motivo del ajuste ya no sale repetido.
+- Datos: mensaje de la regla PAGO_EXTERIOR apunta al recuadro «Retención del pago al exterior» (antes decía «Ajustar»).
+- Solo interfaz: sin cambios en cálculos, reglas fiscales ni base de datos.
+
 ## Pagos al exterior con tasa elegida e impuesto asumido (2026-12-13)
 
 - Reglas fiscales (datos, según el contador): la regla e-CF aplica a todas las clasificaciones; RST separada en

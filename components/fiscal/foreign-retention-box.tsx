@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Globe } from "lucide-react";
 import { Input, Select } from "@/components/ui/field";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -17,14 +17,25 @@ import {
  * tratamiento sale «Pago al exterior – revisión». Los montos de aquí son una vista previa: el servidor los
  * recalcula al guardar.
  */
+/** Lo elegido en el recuadro, para el resumen del formulario (null = todavía sin tasa). */
+export type ForeignRetentionPreview = {
+  rate: number;
+  mode: ForeignRetentionMode;
+  isr: number;
+  itbisAssumed: number;
+  netPayable: number;
+} | null;
+
 export function ForeignRetentionBox({
   subtotal,
   total,
   currency,
+  onChange,
 }: {
   subtotal: number;
   total: number;
   currency: string;
+  onChange?: (preview: ForeignRetentionPreview) => void;
 }) {
   const [rateKey, setRateKey] = useState("");
   const [other, setOther] = useState("");
@@ -34,6 +45,20 @@ export function ForeignRetentionBox({
   const rate = rateKey === "OTHER" ? Number(other.replace(",", ".")) : Number(rateKey);
   const ready = rateKey !== "" && Number.isFinite(rate) && rate >= 0 && rate <= 100 && (rateKey !== "OTHER" || other !== "");
   const a = ready ? computeForeignRetention({ rate, mode, itbis }, { subtotal, total }) : null;
+
+  // Avisa al formulario (resumen de la derecha) solo cuando cambia algo de verdad.
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+  const key = a ? `${rate}|${mode}|${a.isr}|${a.itbisAssumed}|${a.netPayable}` : "";
+  useEffect(() => {
+    onChangeRef.current?.(
+      a ? { rate, mode, isr: a.isr, itbisAssumed: a.itbisAssumed, netPayable: a.netPayable } : null,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` resume rate, mode y los montos.
+  }, [key]);
+  useEffect(() => () => onChangeRef.current?.(null), []);
 
   return (
     <div className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-brand-warning/40 bg-brand-warning/5 p-3">

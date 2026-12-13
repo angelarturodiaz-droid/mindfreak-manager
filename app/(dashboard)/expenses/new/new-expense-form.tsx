@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { useOverdraftConfirmAction } from "@/components/ui/overdraft-confirm";
 import { AccountFundsHint } from "@/components/banks/account-funds-hint";
 import type { AccountFunds } from "@/features/banks/queries";
@@ -10,12 +10,13 @@ import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from "@/features/payments/sche
 import { Input, Select } from "@/components/ui/field";
 import { SearchSelect } from "@/components/ui/search-select";
 import { MoneyInput } from "@/components/ui/money-input";
-import { InfoHint } from "@/components/ui/info-hint";
 import { CurrencyExchangeFields } from "@/components/ui/currency-exchange-fields";
 import { AccountPicker } from "@/components/payments/account-picker";
 import { Button } from "@/components/ui/button";
 import { todayISO } from "@/lib/utils/dates";
-import { ExpenseFiscalFields } from "@/components/fiscal/expense-fiscal-fields";
+import { ExpenseFiscalFields, type ExpenseFiscalSummary } from "@/components/fiscal/expense-fiscal-fields";
+import { ExpenseSummaryPanel } from "@/components/fiscal/expense-summary-panel";
+import { FormStep } from "@/components/ui/form-step";
 import { ForeignPaymentBlock, type RateHistory } from "@/components/payments/foreign-payment-block";
 
 const initialState: ActionState = { error: null };
@@ -84,189 +85,233 @@ export function NewExpenseForm({
   const relevantAccounts = accounts.filter((a) =>
     isCard ? a.type === "CREDIT_CARD" : a.type === "BANK",
   );
+  const [summary, setSummary] = useState<ExpenseFiscalSummary | null>(null);
+
+  // Envío sin el reinicio automático del formulario de React 19 (13-dic): si sale un error, todo lo
+  // escrito se queda (descripción, proveedor, montos, lo elegido en el pago al exterior…).
+  const [, startTransition] = useTransition();
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    startTransition(() => formAction(fd));
+  }
+
+  const paymentText = !paymentMethod
+    ? "Pago sin especificar: el gasto queda pendiente y lo pagas después con «Registrar pago»."
+    : account
+      ? `Se paga ahora con ${isCard ? "la tarjeta" : "la cuenta"} ${account.name}${summary && summary.netPayable !== summary.total ? " (por lo que se le paga al proveedor)" : ""}.`
+      : `${PAYMENT_METHOD_LABELS[paymentMethod as keyof typeof PAYMENT_METHOD_LABELS] ?? "Pago"}: queda pendiente de pago (cuenta «Aún no»).`;
 
   return (
-    <form action={formAction} className="max-w-md space-y-4">
+    <form
+      onSubmit={onSubmit}
+      className="grid w-full max-w-5xl grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]"
+    >
       {returnTo && <input type="hidden" name="return_to" value={returnTo} />}
-      <Input label="Descripción" name="description" required />
-      <Input
-        label="Fecha"
-        name="expense_date"
-        type="date"
-        required
-        value={expenseDate}
-        onChange={(e) => setExpenseDate(e.target.value)}
-      />
 
-      <SearchSelect
-        label="Categoría"
-        name="category_id"
-        value={categoryId}
-        onChange={(v) => {
-          setCategoryId(v);
-          setCategoryTouched(true);
-          setSuggestedFrom(null);
-        }}
-        emptyLabel="Sin categoría"
-        options={categories.map((c) => ({ value: c.id, label: c.name }))}
-        hint={suggestedFrom ? `Sugerida por el proveedor ${suggestedFrom}. Puedes cambiarla.` : undefined}
-      />
+      <div className="flex min-w-0 flex-col gap-4">
+        <FormStep step={1} title="Qué es y a quién" description="Qué se compró, a quién y para qué evento.">
+          <Input label="Descripción" name="description" required placeholder="Ej. Sonido para la boda Pérez" />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <SearchSelect
+              label="Proveedor"
+              name="supplier_id"
+              defaultValue={defaultSupplierId}
+              emptyLabel="Sin proveedor (gasto general)"
+              placeholder="Escribe el nombre del proveedor…"
+              options={[...suppliers]
+                .sort(
+                  (a, b) =>
+                    Number(((a as { directory_status?: string }).directory_status ?? "PROVEEDOR") !== "PROVEEDOR") -
+                    Number(((b as { directory_status?: string }).directory_status ?? "PROVEEDOR") !== "PROVEEDOR"),
+                )
+                .map((s) => {
+                  // Directorio (5): quien aún no es proveedor sale aparte; al guardar el gasto pasa solo a Proveedor.
+                  const fromDirectory =
+                    (s as { directory_status?: string }).directory_status !== undefined &&
+                    (s as { directory_status?: string }).directory_status !== "PROVEEDOR";
+                  return {
+                    value: s.id,
+                    label: s.name,
+                    group: fromDirectory ? "Del directorio (pasa a Proveedor al guardar)" : "Proveedores",
+                    detail: fromDirectory ? "Aún no es proveedor: al guardar el gasto se convierte solo" : undefined,
+                  };
+                })}
+              onChange={(v) => {
+                const supplier = suppliers.find((s) => s.id === v);
+                if (!categoryTouched && supplier?.category_id) {
+                  setCategoryId(supplier.category_id);
+                  setSuggestedFrom(supplier.name);
+                } else if (!categoryTouched) {
+                  setCategoryId("");
+                  setSuggestedFrom(null);
+                }
+              }}
+            />
+            <SearchSelect
+              label="Categoría"
+              name="category_id"
+              value={categoryId}
+              onChange={(v) => {
+                setCategoryId(v);
+                setCategoryTouched(true);
+                setSuggestedFrom(null);
+              }}
+              emptyLabel="Sin categoría"
+              options={categories.map((c) => ({ value: c.id, label: c.name }))}
+              hint={suggestedFrom ? `Sugerida por ${suggestedFrom}. Puedes cambiarla.` : undefined}
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input
+              label="Fecha"
+              name="expense_date"
+              type="date"
+              required
+              value={expenseDate}
+              onChange={(e) => setExpenseDate(e.target.value)}
+            />
+            <Select label="Proyecto/Evento" name="project_id" defaultValue={defaultProjectId}>
+              <option value="">Sin proyecto (gasto general de la empresa)</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.number} — {p.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <details className="rounded-[var(--radius-md)] border border-dashed border-brand-border px-3 py-2">
+            <summary className="cursor-pointer text-sm text-brand-accent">Más datos (opcional): banco del proveedor</summary>
+            <div className="mt-3">
+              <Select
+                label="Banco del proveedor"
+                name="payee_bank_name"
+                defaultValue=""
+                info="A qué banco se le deposita a él. No es la cuenta desde la que tú pagas."
+              >
+                <option value="">Sin especificar</option>
+                {bankCatalog.map((b) => (
+                  <option key={b.id} value={b.name}>
+                    {b.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </details>
+        </FormStep>
 
-      <SearchSelect
-        label="Proveedor"
-        name="supplier_id"
-        defaultValue={defaultSupplierId}
-        emptyLabel="Sin proveedor (gasto general)"
-        placeholder="Escribe el nombre del proveedor…"
-        options={[...suppliers]
-          .sort(
-            (a, b) =>
-              Number(((a as { directory_status?: string }).directory_status ?? "PROVEEDOR") !== "PROVEEDOR") -
-              Number(((b as { directory_status?: string }).directory_status ?? "PROVEEDOR") !== "PROVEEDOR"),
-          )
-          .map((s) => {
-          // Directorio (5): quien aún no es proveedor sale aparte; al guardar el gasto pasa solo a Proveedor.
-          const fromDirectory = (s as { directory_status?: string }).directory_status !== undefined && (s as { directory_status?: string }).directory_status !== "PROVEEDOR";
-          return {
-            value: s.id,
-            label: s.name,
-            group: fromDirectory ? "Del directorio (pasa a Proveedor al guardar)" : "Proveedores",
-            detail: fromDirectory ? "Aún no es proveedor: al guardar el gasto se convierte solo" : undefined,
-          };
-        })}
-        onChange={(v) => {
-          const supplier = suppliers.find((s) => s.id === v);
-          if (!categoryTouched && supplier?.category_id) {
-            setCategoryId(supplier.category_id);
-            setSuggestedFrom(supplier.name);
-          } else if (!categoryTouched) {
-            setCategoryId("");
-            setSuggestedFrom(null);
-          }
-        }}
-      />
+        <FormStep step={2} title="Monto" description="El valor de la factura sin impuesto y el % de impuesto.">
+          <CurrencyExchangeFields
+            markMissing={state.field === "rate"}
+            baseCurrency={baseCurrency}
+            currencies={currencies}
+            rates={fxContext.rates}
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <MoneyInput label="Subtotal" name="subtotal" min={0} required defaultValue={0} />
+            <Input
+              label="Impuesto (%)"
+              name="tax_percent"
+              type="number"
+              step="0.01"
+              min="0"
+              defaultValue="18"
+              info="18 % ITBIS normal. 0 si la factura no trae impuesto. En construcción puede ser 1.8 (18 % sobre el 10 %)."
+            />
+          </div>
+        </FormStep>
 
-      <Select
-        label="Banco del proveedor (opcional)"
-        name="payee_bank_name"
-        defaultValue=""
-        hint="A qué banco se le deposita a él. No es la cuenta desde la que tú pagas."
-      >
-        <option value="">Sin especificar</option>
-        {bankCatalog.map((b) => (
-          <option key={b.id} value={b.name}>
-            {b.name}
-          </option>
-        ))}
-      </Select>
+        <FormStep
+          step={3}
+          title="Impuestos y retención"
+          description="Se calcula solo según el proveedor y el tipo de servicio."
+        >
+          <ExpenseFiscalFields
+            serviceTypes={serviceTypes}
+            categories={categories}
+            suppliers={suppliers}
+            defaults={{ supplierId: defaultSupplierId }}
+            canSeeRules={canSeeRules}
+            onPreview={setNet}
+            onSummary={setSummary}
+          />
+        </FormStep>
 
-      <Select label="Proyecto/Evento" name="project_id" defaultValue={defaultProjectId}>
-        <option value="">Sin proyecto (gasto general de la empresa)</option>
-        {projects.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.number} — {p.name}
-          </option>
-        ))}
-      </Select>
+        <FormStep
+          step={4}
+          title="Pago"
+          description="¿Ya lo pagaste? Si no, déjalo pendiente y lo pagas después."
+          info="Si le vas a pagar por partes o adelantarle dinero: registra aquí el total acordado y deja el pago pendiente («Aún no»). Después, en el gasto, usa «Registrar pago» por cada parte. Ejemplo: sonido por RD$100,000 + ITBIS y adelanto de RD$40,000 → gasto de RD$118,000 y un pago de RD$40,000 (queda «Pago parcial»)."
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Select
+              label="Método de pago"
+              name="payment_method"
+              defaultValue=""
+              onChange={(e) => {
+                setPaymentMethod(e.target.value);
+                setAccountId("");
+              }}
+              info="Tarjeta muestra tus tarjetas de crédito; los demás métodos, tus cuentas de banco."
+            >
+              <option value="">Sin especificar</option>
+              {PAYMENT_METHODS.map((m) => (
+                <option key={m} value={m}>
+                  {PAYMENT_METHOD_LABELS[m]}
+                </option>
+              ))}
+            </Select>
+            {paymentMethod !== "" && (
+              <AccountPicker
+                accounts={accounts}
+                kind={isCard ? "card" : "bank"}
+                documentCurrency={docCurrency}
+                value={accountId}
+                onChange={setAccountId}
+                label={isCard ? "Tarjeta (opcional)" : "Banco (opcional)"}
+                emptyOptionLabel="Aún no — queda pendiente de pago"
+                hint={
+                  accountId
+                    ? isCard
+                      ? "Queda pagado de inmediato y sube la deuda de la tarjeta."
+                      : "Queda pagado de inmediato."
+                    : "«Aún no» si lo pagas después, total o en partes."
+                }
+              />
+            )}
+          </div>
+          {paymentMethod !== "" && relevantAccounts.length === 0 && isCard && (
+            <p className="text-sm text-brand-danger">
+              Todavía no tienes ninguna tarjeta de crédito creada —{" "}
+              <Link href="/banks/new" className="underline">
+                crea una primero
+              </Link>
+              .
+            </p>
+          )}
 
-      <CurrencyExchangeFields
-        markMissing={state.field === "rate"}
-        baseCurrency={baseCurrency}
-        currencies={currencies}
-        rates={fxContext.rates}
-      />
+          {accountId && <AccountFundsHint funds={funds[accountId]} />}
 
-      <div className="grid grid-cols-2 gap-3">
-        <MoneyInput label="Subtotal" name="subtotal" min={0} required defaultValue={0} />
-        <Input label="Impuesto (%)" name="tax_percent" type="number" step="0.01" min="0" defaultValue="18" />
+          {account && foreign && (
+            <ForeignPaymentBlock
+              key={account.id}
+              documentCurrency={docCurrency}
+              accountCurrency={account.currency}
+              accountName={account.name}
+              functionalCurrency={fxContext.functionalCurrency}
+              applied={net?.netPayable ?? 0}
+              date={expenseDate}
+              rates={fxContext.rates}
+              tolerance={fxContext.tolerance}
+              markMissing={state.field === "fx"}
+              missingKey={state}
+            />
+          )}
+        </FormStep>
       </div>
-      <p className="-mt-1 inline-flex items-start gap-1 text-xs text-brand-muted">
-        <span>
-          ¿Le vas a pagar al proveedor por partes o adelantarle dinero? Registra el <strong>total acordado</strong> y deja el
-          pago en «Aún no»; luego paga cada parte con <em>Registrar pago</em>.
-        </span>
-        <InfoHint text="Ejemplo: contratas sonido por RD$100,000 + ITBIS y le adelantas RD$40,000. Registra aquí el gasto por los RD$100,000 (con su ITBIS), sin pagarlo. Después, en el gasto, usa «Registrar pago» por los RD$40,000: queda en «Pago parcial». Cuando le pagues el resto, registras otro pago y queda «Pagado». Así el costo del proyecto es el correcto desde el principio y las retenciones (si aplican) se calculan sobre el total; los pagos se hacen contra el neto." />
-      </p>
 
-      <Select
-        label="Método de pago"
-        name="payment_method"
-        defaultValue=""
-        onChange={(e) => {
-          setPaymentMethod(e.target.value);
-          setAccountId("");
-        }}
-        hint="Tarjeta muestra tus tarjetas de crédito; los demás métodos, tus cuentas de banco."
-      >
-        <option value="">Sin especificar</option>
-        {PAYMENT_METHODS.map((m) => (
-          <option key={m} value={m}>
-            {PAYMENT_METHOD_LABELS[m]}
-          </option>
-        ))}
-      </Select>
-
-      {paymentMethod !== "" && (
-        <AccountPicker
-          accounts={accounts}
-          kind={isCard ? "card" : "bank"}
-          documentCurrency={docCurrency}
-          value={accountId}
-          onChange={setAccountId}
-          label={isCard ? "Tarjeta (opcional)" : "Banco (opcional)"}
-          emptyOptionLabel="Aún no — queda pendiente de pago"
-          hint={
-            accountId
-              ? isCard
-                ? "El gasto queda pagado de inmediato (por el neto, si hay retenciones) y sube la deuda de la tarjeta."
-                : "El gasto queda pagado de inmediato por el neto a pagar."
-              : 'Déjalo en "Aún no" si lo vas a pagar después (en Registrar pago), total o en partes.'
-          }
-        />
-      )}
-      {paymentMethod !== "" && relevantAccounts.length === 0 && isCard && (
-        <p className="text-sm text-brand-danger">
-          Todavía no tienes ninguna tarjeta de crédito creada —{" "}
-          <Link href="/banks/new" className="underline">
-            crea una primero
-          </Link>
-          .
-        </p>
-      )}
-
-      {accountId && <AccountFundsHint funds={funds[accountId]} />}
-
-      {account && foreign && (
-        <ForeignPaymentBlock
-          key={account.id}
-          documentCurrency={docCurrency}
-          accountCurrency={account.currency}
-          accountName={account.name}
-          functionalCurrency={fxContext.functionalCurrency}
-          applied={net?.netPayable ?? 0}
-          date={expenseDate}
-          rates={fxContext.rates}
-          tolerance={fxContext.tolerance}
-          markMissing={state.field === "fx"}
-          missingKey={state}
-        />
-      )}
-
-      <ExpenseFiscalFields
-        serviceTypes={serviceTypes}
-        categories={categories}
-        suppliers={suppliers}
-        defaults={{ supplierId: defaultSupplierId }}
-        canSeeRules={canSeeRules}
-        onPreview={setNet}
-      />
-
-      {state.error && <p className="text-sm text-brand-danger">{state.error}</p>}
-
-      {dialogs}
-
-      <div className="flex gap-3">
-        <Button type="submit" loading={pending}>
+      <ExpenseSummaryPanel summary={summary} payment={paymentText} error={state.error}>
+        <Button type="submit" loading={pending} className="flex-1">
           Crear gasto
         </Button>
         <Link href={returnTo ?? "/expenses"}>
@@ -274,7 +319,9 @@ export function NewExpenseForm({
             Cancelar
           </Button>
         </Link>
-      </div>
+      </ExpenseSummaryPanel>
+
+      {dialogs}
     </form>
   );
 }

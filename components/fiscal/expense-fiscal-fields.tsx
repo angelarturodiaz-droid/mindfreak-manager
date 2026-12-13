@@ -13,8 +13,25 @@ import type { ExpenseFiscalPreview } from "@/features/fiscal/expense-fiscal";
 import { EXPENSE_FISCAL_STATUS_LABELS, EXPENSE_FISCAL_STATUS_TONE } from "@/features/fiscal/expense-labels";
 import { FiscalBreakdown } from "./fiscal-breakdown";
 import { FiscalExplanation } from "./fiscal-explanation";
-import { ForeignRetentionBox } from "./foreign-retention-box";
+import { ForeignRetentionBox, type ForeignRetentionPreview } from "./foreign-retention-box";
 import { isForeignReview } from "@/features/fiscal/foreign-retention";
+
+/** Lo que el resumen del formulario muestra (13-dic): montos, retenciones y lo que se le paga. */
+export type ExpenseFiscalSummary = {
+  currency: string;
+  subtotal: number;
+  tax: number;
+  total: number;
+  status: string | null;
+  loading: boolean;
+  isrWithheld: number;
+  itbisWithheld: number;
+  netPayable: number;
+  /** Pago al exterior: lo elegido en el recuadro (null = falta elegir la tasa). */
+  foreign: ForeignRetentionPreview;
+  foreignReview: boolean;
+  blocked: boolean;
+};
 
 type ServiceType = { id: string; name: string; category_id: string; fiscal_classification_id: string | null };
 type SupplierRef = { id: string; service_type_id?: string | null };
@@ -35,6 +52,7 @@ export function ExpenseFiscalFields({
   defaults,
   canSeeRules = false,
   onPreview,
+  onSummary,
 }: {
   serviceTypes: ServiceType[];
   categories: { id: string; name: string }[];
@@ -43,6 +61,8 @@ export function ExpenseFiscalFields({
   canSeeRules?: boolean;
   /** Avisa el neto a pagar y la moneda calculados (ej. para el pago en moneda diferente). */
   onPreview?: (info: { netPayable: number; currency: string } | null) => void;
+  /** Resumen para el panel de la derecha del formulario. */
+  onSummary?: (summary: ExpenseFiscalSummary) => void;
 }) {
   const onPreviewRef = useRef(onPreview);
   useEffect(() => {
@@ -60,6 +80,35 @@ export function ExpenseFiscalFields({
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [amounts, setAmounts] = useState({ subtotal: 0, total: 0 });
+  const [foreign, setForeign] = useState<ForeignRetentionPreview>(null);
+
+  const onSummaryRef = useRef(onSummary);
+  useEffect(() => {
+    onSummaryRef.current = onSummary;
+  }, [onSummary]);
+  useEffect(() => {
+    const foreignReview = Boolean(preview && isForeignReview(preview));
+    const isrWithheld = foreignReview ? (foreign && foreign.mode === "WITHHELD" ? foreign.isr : 0) : (preview?.isrWithheld ?? 0);
+    const itbisWithheld = foreignReview ? 0 : (preview?.itbisWithheld ?? 0);
+    onSummaryRef.current?.({
+      currency,
+      subtotal: amounts.subtotal,
+      tax: Math.round((amounts.total - amounts.subtotal) * 100) / 100,
+      total: amounts.total,
+      status: preview?.status ?? null,
+      loading,
+      isrWithheld,
+      itbisWithheld,
+      netPayable: foreignReview
+        ? (foreign?.netPayable ?? amounts.total)
+        : preview
+          ? preview.netPayable
+          : amounts.total,
+      foreign: foreignReview ? foreign : null,
+      foreignReview,
+      blocked: preview?.status === "BLOCKED",
+    });
+  }, [preview, amounts, foreign, currency, loading]);
 
   useEffect(() => {
     const form = wrapperRef.current?.closest("form");
@@ -217,7 +266,12 @@ export function ExpenseFiscalFields({
               canSeeRules={canSeeRules}
             />
             {isForeignReview(preview) && (
-              <ForeignRetentionBox subtotal={amounts.subtotal} total={amounts.total} currency={currency} />
+              <ForeignRetentionBox
+                subtotal={amounts.subtotal}
+                total={amounts.total}
+                currency={currency}
+                onChange={setForeign}
+              />
             )}
             {preview.status !== "BLOCKED" && !isForeignReview(preview) && (
               <FiscalBreakdown

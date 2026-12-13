@@ -1509,3 +1509,16 @@ pulsa el botón.
   `create_card_expense` sin cambiarla) y el trigger `sync_foreign_retention` la copia a `foreign_retention_mode`,
   `isr_assumed` e `itbis_assumed`. Un «Ajustar» o «Recalcular» posterior la borra. No cambia `evaluateFiscal`.
 - **Pago a la DGII:** hasta el IR-17 de la V2, movimiento manual de banco con la categoría «Impuestos».
+
+
+## Formulario de gasto por pasos (13-dic-2026)
+
+- **Nuevo gasto** se llena en 4 pasos: ① Qué es y a quién · ② Monto · ③ Impuestos y retención · ④ Pago. El **Resumen**
+  de la derecha (abajo en el celular) muestra el total de la factura, las retenciones, lo que se le paga al proveedor,
+  cómo se paga y el botón **Crear gasto**, sin tener que bajar hasta el final.
+- El banco del proveedor está en «Más datos (opcional)». La explicación de pagar por partes está en la ⓘ del paso 4.
+- Si al guardar sale un error, lo escrito se queda; solo corriges el dato indicado.
+- **Editar gasto** sigue el mismo orden (1 Qué es y a quién · 2 Monto · 3 Impuestos y retención).
+- En el detalle de un pago al exterior, el motivo del ajuste sale una sola vez.
+- Componentes: `components/ui/form-step.tsx` (paso numerado) y `components/fiscal/expense-summary-panel.tsx`
+  (resumen); `ExpenseFiscalFields` avisa el resumen con `onSummary` y `ForeignRetentionBox` lo elegido con `onChange`.

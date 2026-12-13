@@ -17,6 +17,8 @@ type Snapshot = {
   rule?: (FiscalRuleSummary & { rule_key?: string }) | null;
   service_type?: string | null;
   classification?: string | null;
+  /** Pago al exterior (migración 108): lo elegido al registrar el gasto. */
+  foreign_retention?: unknown;
 };
 
 export type ExpenseFiscalRow = {
@@ -118,7 +120,8 @@ export function ExpenseFiscalCard({
         />
       )}
 
-      {e.fiscal_override_reason && (
+      {/* 13-dic: en un pago al exterior el motivo ya sale arriba como mensaje; no se repite. */}
+      {e.fiscal_override_reason && !snap.foreign_retention && (
         <p className="rounded-[var(--radius-md)] bg-brand-info-bg px-3 py-2 text-xs text-brand-info">
           Ajuste manual: {e.fiscal_override_reason}
         </p>
