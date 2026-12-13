@@ -13,6 +13,8 @@ import type { ExpenseFiscalPreview } from "@/features/fiscal/expense-fiscal";
 import { EXPENSE_FISCAL_STATUS_LABELS, EXPENSE_FISCAL_STATUS_TONE } from "@/features/fiscal/expense-labels";
 import { FiscalBreakdown } from "./fiscal-breakdown";
 import { FiscalExplanation } from "./fiscal-explanation";
+import { ForeignRetentionBox } from "./foreign-retention-box";
+import { isForeignReview } from "@/features/fiscal/foreign-retention";
 
 type ServiceType = { id: string; name: string; category_id: string; fiscal_classification_id: string | null };
 type SupplierRef = { id: string; service_type_id?: string | null };
@@ -57,6 +59,7 @@ export function ExpenseFiscalFields({
   const [supplierId, setSupplierId] = useState(defaults?.supplierId ?? "");
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [amounts, setAmounts] = useState({ subtotal: 0, total: 0 });
 
   useEffect(() => {
     const form = wrapperRef.current?.closest("form");
@@ -84,6 +87,9 @@ export function ExpenseFiscalFields({
       setCurrency(formCurrency);
       const id = ++request;
       setLoading(true);
+      const sub = Math.max(0, Number(fd.get("subtotal") ?? 0) || 0);
+      const pct = Math.max(0, Number(fd.get("tax_percent") ?? 0) || 0);
+      setAmounts({ subtotal: sub, total: Math.round((sub + sub * (pct / 100)) * 100) / 100 });
       try {
         const res = await previewExpenseFiscalAction({
           supplierId: sup,
@@ -210,7 +216,10 @@ export function ExpenseFiscalFields({
               supplierId={supplierId}
               canSeeRules={canSeeRules}
             />
-            {preview.status !== "BLOCKED" && (
+            {isForeignReview(preview) && (
+              <ForeignRetentionBox subtotal={amounts.subtotal} total={amounts.total} currency={currency} />
+            )}
+            {preview.status !== "BLOCKED" && !isForeignReview(preview) && (
               <FiscalBreakdown
                 currency={currency}
                 amounts={{

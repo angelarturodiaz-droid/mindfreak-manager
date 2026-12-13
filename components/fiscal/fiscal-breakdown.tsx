@@ -11,6 +11,9 @@ export type FiscalAmounts = {
   itbisWithheld: number;
   totalWithheld: number;
   netPayable: number;
+  /** Migración 108: impuesto del pago al exterior que asume Mindfreak (no se descuenta al proveedor). */
+  isrAssumed?: number;
+  itbisAssumed?: number;
 };
 
 function Row({
@@ -83,6 +86,30 @@ export function FiscalBreakdown({ amounts, currency }: { amounts: FiscalAmounts;
         <Row label="Total retenido" hint={FIELD_HINTS.totalWithheld} value={formatMoney(a.totalWithheld, currency)} />
       )}
       <Row label="Neto a pagar al proveedor" hint={FIELD_HINTS.netPayable} value={formatMoney(a.netPayable, currency)} strong />
+      {((a.isrAssumed ?? 0) > 0 || (a.itbisAssumed ?? 0) > 0) && (
+        <>
+          {(a.isrAssumed ?? 0) > 0 && (
+            <Row
+              label="ISR asumido por Mindfreak"
+              hint="Pago al exterior: la plataforma cobró el total y Mindfreak paga este ISR a la DGII aparte. No se descuenta al proveedor; es un costo más del gasto y del proyecto."
+              detail={`${a.isrRate} % del subtotal`}
+              value={formatMoney(a.isrAssumed ?? 0, currency)}
+            />
+          )}
+          {(a.itbisAssumed ?? 0) > 0 && (
+            <Row
+              label="ITBIS del exterior asumido"
+              hint="ITBIS de servicios del exterior (18 %) que Mindfreak paga a la DGII aparte, porque así lo indicó el contador."
+              value={formatMoney(a.itbisAssumed ?? 0, currency)}
+            />
+          )}
+          <p className="mt-2 rounded-[var(--radius-md)] bg-brand-info-bg px-3 py-2 text-xs text-brand-info">
+            Mindfreak le debe a la DGII <strong>{formatMoney((a.isrAssumed ?? 0) + (a.itbisAssumed ?? 0), currency)}</strong> por
+            este pago al exterior (comprobante E47). Mientras el sistema no tenga el reporte IR-17, registra ese pago como
+            movimiento de banco con la categoría «Impuestos».
+          </p>
+        </>
+      )}
       {a.totalWithheld > 0 && (
         <p className="mt-2 rounded-[var(--radius-md)] bg-brand-info-bg px-3 py-2 text-xs text-brand-info">
           Al proveedor le pagas <strong>{formatMoney(a.netPayable, currency)}</strong>. Los{" "}

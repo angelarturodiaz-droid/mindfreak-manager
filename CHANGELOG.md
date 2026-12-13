@@ -1,5 +1,16 @@
 # CHANGELOG — Mindfreak Manager
 
+## Pagos al exterior con tasa elegida e impuesto asumido (2026-12-13)
+
+- Reglas fiscales (datos, según el contador): la regla e-CF aplica a todas las clasificaciones; RST separada en
+  empresa (100 % ITBIS) y persona física (nueva RST_PF: 15 % ISR + 100 % ITBIS); EXT_DIGITAL y EXT_GENERAL
+  desactivadas (pagos al exterior en revisión manual).
+- Nuevo gasto / editar: recuadro **Retención del pago al exterior** (tasa de ISR, la asume Mindfreak o se descuenta,
+  ITBIS del exterior opcional). El ISR asumido es costo en la rentabilidad. Detalle del gasto con «ISR asumido por
+  Mindfreak».
+- Migración **108**: `expenses.foreign_retention_mode`, `isr_assumed`, `itbis_assumed` y trigger
+  `sync_foreign_retention`. Sin cambios en el motor fiscal.
+
 ## Condición de pago 50/50 por defecto (2026-11-15)
 
 - Cotización nueva y factura nueva de cliente directo traen elegida «50% anticipo / 50% al finalizar» (la condición

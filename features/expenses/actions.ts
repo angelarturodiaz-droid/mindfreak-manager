@@ -16,6 +16,7 @@ import {
   type ExpenseFiscalInput,
   type ExpenseFiscalPreview,
 } from "@/features/fiscal/expense-fiscal";
+import { applyForeignRetention, isForeignReview, parseForeignRetention } from "@/features/fiscal/foreign-retention";
 
 /** confirmOverdraft: ver features/banks/actions.ts (sobregiro por confirmar). */
 export type ActionState = MoneyActionState;
@@ -69,13 +70,20 @@ function fiscalInputFrom(data: ParsedExpense, tax: number, total: number): Expen
  * se guarda. Sin regla o con datos faltantes se guarda con retención 0 y
  * queda "por revisar".
  */
-async function resolveFiscal(data: ParsedExpense, tax: number, total: number) {
+async function resolveFiscal(data: ParsedExpense, tax: number, total: number, formData?: FormData) {
   const input = fiscalInputFrom(data, tax, total);
   const res = await evaluateExpenseFiscal(input);
   if (res.status === "BLOCKED") {
     return { ok: false as const, error: `No se puede registrar este gasto: ${res.message}` };
   }
-  return { ok: true as const, columns: fiscalColumns(input, res), res };
+  let columns = fiscalColumns(input, res);
+  // Migración 108: pago al exterior en revisión → tasa elegida y si se descuenta o la asume Mindfreak.
+  if (formData && isForeignReview(res)) {
+    const { choice, error } = parseForeignRetention((k) => String(formData.get(k) ?? ""));
+    if (error) return { ok: false as const, error };
+    if (choice) columns = applyForeignRetention(columns, choice, { subtotal: data.subtotal, total });
+  }
+  return { ok: true as const, columns, res };
 }
 
 /**
@@ -127,13 +135,14 @@ export async function createExpenseAction(
   // Método Tarjeta sin tarjeta elegida = queda pendiente y se paga después
   // (en Registrar pago, total o en partes, con tarjeta u otra cuenta).
 
-  const fiscal = await resolveFiscal(parsed.data, tax, total);
+  const fiscal = await resolveFiscal(parsed.data, tax, total, formData);
   if (!fiscal.ok) return { error: fiscal.error };
   const fiscalAudit = {
     fiscal_status: fiscal.columns.fiscal_status,
     fiscal_rule: fiscal.res.rule ? `${fiscal.res.rule.rule_key} v${fiscal.res.rule.version}` : null,
     total_withheld: fiscal.columns.total_withheld,
     net_payable: fiscal.columns.net_payable,
+    foreign_retention: (fiscal.columns.fiscal_snapshot as Record<string, unknown>).foreign_retention ?? null,
   };
 
   // Si se indica una cuenta (banco o tarjeta), el gasto se crea YA PAGADO
@@ -267,7 +276,7 @@ export async function updateExpenseAction(
 
   // Editar el gasto vuelve a calcular el tratamiento fiscal con las reglas
   // vigentes (y deja sin efecto un ajuste manual anterior).
-  const fiscal = await resolveFiscal(parsed.data, tax, total);
+  const fiscal = await resolveFiscal(parsed.data, tax, total, formData);
   if (!fiscal.ok) return { error: fiscal.error };
 
   const { error } = await supabase
@@ -426,7 +435,10 @@ export async function overrideExpenseFiscalAction(
     total_withheld: Number(e.total_withheld),
     net_payable: Number(e.net_payable ?? e.total),
   };
-  const snapshot = (e.fiscal_snapshot as Record<string, unknown> | null) ?? {};
+  // Un ajuste manual reemplaza la elección de pago al exterior (migración 108): se quita del snapshot y el trigger
+  // pone en 0 el impuesto asumido.
+  const { foreign_retention: _previousForeign, ...snapshot } = (e.fiscal_snapshot as Record<string, unknown> | null) ?? {};
+  void _previousForeign;
   const { error } = await supabase
     .from("expenses")
     .update({

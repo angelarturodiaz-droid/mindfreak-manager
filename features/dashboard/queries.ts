@@ -64,7 +64,7 @@ export async function getDashboardKPIs() {
       .lt("payment_date", end),
     supabase
       .from("expenses")
-      .select("subtotal, total, exchange_rate")
+      .select("subtotal, total, exchange_rate, isr_assumed")
       .neq("status", "CANCELLED")
       .gte("expense_date", start)
       .lt("expense_date", end),

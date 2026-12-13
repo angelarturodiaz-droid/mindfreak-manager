@@ -117,7 +117,7 @@ export async function getProjectsProfitabilityReport(filters: ProfitabilityFilte
     supabase.from("project_items").select("project_id, estimated_cost").in("project_id", projectIds),
     supabase
       .from("expenses")
-      .select("project_id, subtotal, total, exchange_rate, incentive_mode")
+      .select("project_id, subtotal, total, exchange_rate, incentive_mode, isr_assumed")
       .in("project_id", projectIds)
       .neq("status", "CANCELLED"),
   ]);

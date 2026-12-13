@@ -38,6 +38,8 @@ export type ExpenseFiscalRow = {
   fiscal_evaluated_at: string | null;
   fiscal_snapshot: Snapshot | null;
   fiscal_override_reason: string | null;
+  isr_assumed?: number | null;
+  itbis_assumed?: number | null;
 };
 
 /**
@@ -69,6 +71,8 @@ export function ExpenseFiscalCard({
     itbisWithheld: Number(e.itbis_withheld),
     totalWithheld: Number(e.total_withheld),
     netPayable: Number(e.net_payable ?? e.total),
+    isrAssumed: Number(e.isr_assumed ?? 0),
+    itbisAssumed: Number(e.itbis_assumed ?? 0),
   };
 
   return (

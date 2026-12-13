@@ -26,7 +26,7 @@ const rate = (v: Num): number => (v === null || v === undefined || v === "" ? 1 
 /** Factura o cotización: lo mínimo para separar venta e ITBIS. */
 export type SaleDoc = { total: Num; tax: Num; exchange_rate?: Num };
 /** Gasto: subtotal (sin ITBIS) y total (con ITBIS). */
-export type ExpenseDoc = { subtotal: Num; total: Num; exchange_rate?: Num };
+export type ExpenseDoc = { subtotal: Num; total: Num; exchange_rate?: Num; isr_assumed?: Num };
 
 /** Venta sin ITBIS, en moneda base. */
 export function saleNet(doc: SaleDoc): number {
@@ -38,11 +38,12 @@ export function saleGross(doc: SaleDoc): number {
 }
 /** Costo del gasto sin ITBIS, en moneda base. */
 export function expenseNet(doc: ExpenseDoc): number {
-  return n(doc.subtotal) * rate(doc.exchange_rate);
+  // Migración 108: el ISR de un pago al exterior que asume Mindfreak es un costo más del gasto.
+  return (n(doc.subtotal) + n(doc.isr_assumed)) * rate(doc.exchange_rate);
 }
 /** Total del gasto con ITBIS (lo que se paga), en moneda base. */
 export function expenseGross(doc: ExpenseDoc): number {
-  return n(doc.total) * rate(doc.exchange_rate);
+  return (n(doc.total) + n(doc.isr_assumed)) * rate(doc.exchange_rate);
 }
 
 export type Totals = { net: number; gross: number };

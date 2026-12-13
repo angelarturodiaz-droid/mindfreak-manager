@@ -54,7 +54,7 @@ export async function getProjectProfitabilityComparison(period: Period) {
         .not("status", "in", NOT_SALES),
       supabase
         .from("expenses")
-        .select("project_id, subtotal, total, exchange_rate")
+        .select("project_id, subtotal, total, exchange_rate, isr_assumed")
         .in("project_id", projectIds)
         .neq("status", ACTIVE_EXPENSE_STATUSES_EXCLUDE),
     ]);
@@ -349,7 +349,7 @@ export async function getClientProfitabilityComparison(period: Period) {
     if (projectIds.length > 0) {
       const { data: expenses, error: expError } = await supabase
         .from("expenses")
-        .select("project_id, subtotal, total, exchange_rate")
+        .select("project_id, subtotal, total, exchange_rate, isr_assumed")
         .neq("status", ACTIVE_EXPENSE_STATUSES_EXCLUDE)
         .gte("expense_date", from)
         .lte("expense_date", to)
@@ -438,7 +438,7 @@ export async function getPeriodOverPeriodComparison(period: Period) {
         .lte("issue_date", to),
       supabase
         .from("expenses")
-        .select("subtotal, total, exchange_rate")
+        .select("subtotal, total, exchange_rate, isr_assumed")
         .neq("status", ACTIVE_EXPENSE_STATUSES_EXCLUDE)
         .gte("expense_date", from)
         .lte("expense_date", to),

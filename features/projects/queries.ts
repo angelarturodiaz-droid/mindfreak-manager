@@ -301,7 +301,7 @@ export async function getProjectProfitability(projectId: string) {
         .eq("project_id", projectId),
       supabase
         .from("expenses")
-        .select("subtotal, total, exchange_rate, incentive_mode")
+        .select("subtotal, total, exchange_rate, incentive_mode, isr_assumed")
         .eq("project_id", projectId)
         .neq("status", "CANCELLED"),
       supabase.from("projects").select("budget").eq("id", projectId).single(),

@@ -1491,3 +1491,21 @@ pulsa el botón.
   condición activa con 50 % de anticipo, 50 % al final y 0 días). Se puede cambiar en el mismo formulario.
 - Factura *Desde un proyecto*: queda vacía para **heredar** la de la cotización aprobada (como antes).
 - Si esa condición se desactiva o no existe, sale «Sin especificar». Sin cambios en la base de datos.
+
+## Pagos al exterior: tasa elegida e impuesto asumido (migración 108, 13-dic-2026)
+
+- **Por qué:** el contador pidió revisión manual en los pagos al exterior (no fijar 27 %) y poder registrar el
+  impuesto que asume Mindfreak cuando la plataforma cobra el total (Google, Meta, software con tarjeta).
+- **Reglas:** desde el 13-dic las reglas EXT_DIGITAL y EXT_GENERAL están desactivadas; todo pago al exterior cae en
+  «Pago a proveedor del extranjero» (revisión).
+- **Dónde:** Nuevo gasto / Editar gasto → tarjeta *Tratamiento fiscal* → recuadro **Retención del pago al exterior**
+  (solo cuando el tratamiento sale «Pago al exterior – revisión»): tasa de ISR (15 % / 27 % / 0 % / otra), ¿quién la
+  paga? (*La asume Mindfreak* por defecto / *Se descuenta al proveedor*), ITBIS de servicios del exterior 18 % (casilla
+  apagada por defecto) y nota.
+- **Cálculo:** ISR = subtotal (valor de la factura sin ITBIS) × tasa. Asumido: el proveedor recibe el total; el ISR va a
+  `isr_assumed` y suma al costo en la rentabilidad (proyecto, reportes, comparaciones, dashboard). Descontado: ISR
+  retenido y neto = total − ISR. El gasto queda «Ajustado manualmente» con el motivo automático.
+- **Técnico:** la elección viaja en `fiscal_snapshot.foreign_retention` (se guarda con el gasto, también en
+  `create_card_expense` sin cambiarla) y el trigger `sync_foreign_retention` la copia a `foreign_retention_mode`,
+  `isr_assumed` e `itbis_assumed`. Un «Ajustar» o «Recalcular» posterior la borra. No cambia `evaluateFiscal`.
+- **Pago a la DGII:** hasta el IR-17 de la V2, movimiento manual de banco con la categoría «Impuestos».
