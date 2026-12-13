@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { useOverdraftConfirmAction } from "@/components/ui/overdraft-confirm";
 import { AccountFundsHint } from "@/components/banks/account-funds-hint";
 import type { AccountFunds } from "@/features/banks/queries";
@@ -13,10 +13,12 @@ import { MoneyInput } from "@/components/ui/money-input";
 import { CurrencyExchangeFields } from "@/components/ui/currency-exchange-fields";
 import { AccountPicker } from "@/components/payments/account-picker";
 import { Button } from "@/components/ui/button";
-import { todayISO } from "@/lib/utils/dates";
+import { formatDate, todayISO } from "@/lib/utils/dates";
+import { formatMoney } from "@/lib/utils/money";
+import { EXPENSE_FISCAL_STATUS_LABELS } from "@/features/fiscal/expense-labels";
 import { ExpenseFiscalFields, type ExpenseFiscalSummary } from "@/components/fiscal/expense-fiscal-fields";
 import { ExpenseSummaryPanel } from "@/components/fiscal/expense-summary-panel";
-import { FormStep } from "@/components/ui/form-step";
+import { FormStep, useFormSnapshot, useSteps, validateSteps } from "@/components/ui/form-step";
 import { ForeignPaymentBlock, type RateHistory } from "@/components/payments/foreign-payment-block";
 
 const initialState: ActionState = { error: null };
@@ -90,11 +92,76 @@ export function NewExpenseForm({
   // Envío sin el reinicio automático del formulario de React 19 (13-dic): si sale un error, todo lo
   // escrito se queda (descripción, proveedor, montos, lo elegido en el pago al exterior…).
   const [, startTransition] = useTransition();
+  // Pasos plegables (13-dic): uno abierto a la vez; cerrados muestran una línea con lo llenado.
+  const { openStep, visited, go, toggle } = useSteps(1);
+  const { formRef, snap, refresh } = useFormSnapshot();
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!validateSteps(e, go)) return;
     const fd = new FormData(e.currentTarget);
     startTransition(() => formAction(fd));
   }
+  // Si el servidor devuelve un error, se abre el paso donde está el problema.
+  useEffect(() => {
+    const msg = state.error;
+    if (!msg) return;
+    const n =
+      state.field === "rate"
+        ? 2
+        : state.field === "fx"
+          ? 4
+          : /ISR|retenci|fiscal|comprobante|NCF|tipo de servicio/i.test(msg)
+            ? 3
+            : /cuenta|tarjeta|sobregiro|fondos|disponible/i.test(msg)
+              ? 4
+              : /subtotal|monto|moneda|impuesto/i.test(msg)
+                ? 2
+                : /descripci|fecha|proveedor|categor|proyecto/i.test(msg)
+                  ? 1
+                  : null;
+    if (n) go(n);
+  }, [state, go]);
+
+
+  // Resumen de una línea de cada paso cerrado, y si está completo.
+  const supplierName = suppliers.find((x) => x.id === snap.supplier_id)?.name;
+  const projectName = projects.find((x) => x.id === snap.project_id)?.name;
+  const curr = snap.currency || baseCurrency;
+  const subtotalNum = Number(String(snap.subtotal ?? "").replace(/,/g, "")) || 0;
+  const serviceName = serviceTypes.find((x) => x.id === snap.service_type_id)?.name;
+  const step1Done = Boolean(snap.description?.trim() && snap.expense_date);
+  const step2Done = subtotalNum > 0;
+  const step3Warn = Boolean(summary && (summary.blocked || (summary.foreignReview && !summary.foreign)));
+  const step3Done = Boolean(summary && !summary.loading && !step3Warn);
+  const step4Done = visited.has(4) || paymentMethod !== "";
+  const line1 = [
+    snap.description?.trim() || "Sin descripción",
+    supplierName ?? "Sin proveedor",
+    snap.expense_date ? formatDate(snap.expense_date) : null,
+    projectName ?? null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const line2 = `${formatMoney(subtotalNum, curr)} · impuesto ${snap.tax_percent || "0"} %`;
+  const line3 = summary
+    ? [
+        summary.foreignReview
+          ? summary.foreign
+            ? `Pago al exterior: ISR ${summary.foreign.rate} % ${summary.foreign.mode === "ASSUMED" ? "asumido por Mindfreak" : "descontado al proveedor"}`
+            : "Pago al exterior: falta elegir la tasa de ISR"
+          : summary.status
+            ? EXPENSE_FISCAL_STATUS_LABELS[summary.status]
+            : null,
+        serviceName ?? null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const line4 = !paymentMethod
+    ? "Pendiente de pago"
+    : account
+      ? `Se paga ahora con ${account.name}`
+      : `${PAYMENT_METHOD_LABELS[paymentMethod as keyof typeof PAYMENT_METHOD_LABELS] ?? "Pago"} · pendiente`;
 
   const paymentText = !paymentMethod
     ? "Pago sin especificar: el gasto queda pendiente y lo pagas después con «Registrar pago»."
@@ -104,13 +171,28 @@ export function NewExpenseForm({
 
   return (
     <form
+      ref={formRef}
+      noValidate
       onSubmit={onSubmit}
+      onInput={refresh}
+      onChange={refresh}
       className="grid w-full max-w-5xl grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]"
     >
       {returnTo && <input type="hidden" name="return_to" value={returnTo} />}
 
       <div className="flex min-w-0 flex-col gap-4">
-        <FormStep step={1} title="Qué es y a quién" description="Qué se compró, a quién y para qué evento.">
+        <FormStep
+          step={1}
+          title="Qué es y a quién"
+          description="Qué se compró, a quién y para qué evento."
+          collapsible
+          open={openStep === 1}
+          onToggle={() => toggle(1)}
+          line={line1}
+          done={step1Done}
+          warn={false}
+          onContinue={() => go(2)}
+        >
           <Input label="Descripción" name="description" required placeholder="Ej. Sonido para la boda Pérez" />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SearchSelect
@@ -138,6 +220,7 @@ export function NewExpenseForm({
                   };
                 })}
               onChange={(v) => {
+                refresh();
                 const supplier = suppliers.find((s) => s.id === v);
                 if (!categoryTouched && supplier?.category_id) {
                   setCategoryId(supplier.category_id);
@@ -153,6 +236,7 @@ export function NewExpenseForm({
               name="category_id"
               value={categoryId}
               onChange={(v) => {
+                refresh();
                 setCategoryId(v);
                 setCategoryTouched(true);
                 setSuggestedFrom(null);
@@ -200,7 +284,18 @@ export function NewExpenseForm({
           </details>
         </FormStep>
 
-        <FormStep step={2} title="Monto" description="El valor de la factura sin impuesto y el % de impuesto.">
+        <FormStep
+          step={2}
+          title="Monto"
+          description="El valor de la factura sin impuesto y el % de impuesto."
+          collapsible
+          open={openStep === 2}
+          onToggle={() => toggle(2)}
+          line={line2}
+          done={step2Done}
+          warn={false}
+          onContinue={() => go(3)}
+        >
           <CurrencyExchangeFields
             markMissing={state.field === "rate"}
             baseCurrency={baseCurrency}
@@ -225,6 +320,13 @@ export function NewExpenseForm({
           step={3}
           title="Impuestos y retención"
           description="Se calcula solo según el proveedor y el tipo de servicio."
+          collapsible
+          open={openStep === 3}
+          onToggle={() => toggle(3)}
+          line={line3}
+          done={step3Done}
+          warn={step3Warn}
+          onContinue={() => go(4)}
         >
           <ExpenseFiscalFields
             serviceTypes={serviceTypes}
@@ -233,7 +335,10 @@ export function NewExpenseForm({
             defaults={{ supplierId: defaultSupplierId }}
             canSeeRules={canSeeRules}
             onPreview={setNet}
-            onSummary={setSummary}
+            onSummary={(next) => {
+              setSummary(next);
+              refresh();
+            }}
           />
         </FormStep>
 
@@ -241,6 +346,11 @@ export function NewExpenseForm({
           step={4}
           title="Pago"
           description="¿Ya lo pagaste? Si no, déjalo pendiente y lo pagas después."
+          collapsible
+          open={openStep === 4}
+          onToggle={() => toggle(4)}
+          line={line4}
+          done={step4Done}
           info="Si le vas a pagar por partes o adelantarle dinero: registra aquí el total acordado y deja el pago pendiente («Aún no»). Después, en el gasto, usa «Registrar pago» por cada parte. Ejemplo: sonido por RD$100,000 + ITBIS y adelanto de RD$40,000 → gasto de RD$118,000 y un pago de RD$40,000 (queda «Pago parcial»)."
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -310,7 +420,19 @@ export function NewExpenseForm({
         </FormStep>
       </div>
 
-      <ExpenseSummaryPanel summary={summary} payment={paymentText} error={state.error}>
+      <ExpenseSummaryPanel
+        summary={summary}
+        payment={paymentText}
+        error={state.error}
+        current={openStep}
+        onGo={go}
+        steps={[
+          { n: 1, title: "Qué es y a quién", done: step1Done, warn: false },
+          { n: 2, title: "Monto", done: step2Done, warn: false },
+          { n: 3, title: "Impuestos y retención", done: step3Done, warn: step3Warn },
+          { n: 4, title: "Pago", done: step4Done, warn: false },
+        ]}
+      >
         <Button type="submit" loading={pending} className="flex-1">
           Crear gasto
         </Button>

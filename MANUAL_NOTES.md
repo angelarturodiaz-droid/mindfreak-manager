@@ -1520,5 +1520,9 @@ pulsa el botón.
 - Si al guardar sale un error, lo escrito se queda; solo corriges el dato indicado.
 - **Editar gasto** sigue el mismo orden (1 Qué es y a quién · 2 Monto · 3 Impuestos y retención).
 - En el detalle de un pago al exterior, el motivo del ajuste sale una sola vez.
-- Componentes: `components/ui/form-step.tsx` (paso numerado) y `components/fiscal/expense-summary-panel.tsx`
+- **Pasos plegables:** un paso abierto a la vez (botón «Continuar →»); cerrados muestran una línea con lo llenado y ✓,
+  o «!» si falta algo para guardar (ej. la tasa del pago al exterior). En el Resumen está la lista de pasos: clic para
+  ir a uno. **Crear gasto** se puede pulsar en cualquier momento; si falta un dato, se abre su paso. Editar gasto abre
+  con todos los pasos cerrados. El consejo «pagar por partes» sale plegado («Ver cómo»).
+- Componentes: `components/ui/form-step.tsx` (paso numerado; `useSteps`, `useFormSnapshot`, `validateSteps`) y `components/fiscal/expense-summary-panel.tsx`
   (resumen); `ExpenseFiscalFields` avisa el resumen con `onSummary` y `ForeignRetentionBox` lo elegido con `onChange`.

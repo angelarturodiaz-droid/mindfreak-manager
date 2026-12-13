@@ -9,6 +9,9 @@
   React 19).
 - Detalle del gasto: en pagos al exterior el motivo del ajuste ya no sale repetido.
 - Datos: mensaje de la regla PAGO_EXTERIOR apunta al recuadro «Retención del pago al exterior» (antes decía «Ajustar»).
+- Pasos **plegables**: uno abierto a la vez con «Continuar →»; cerrados muestran una línea con lo llenado y ✓ (o «!»
+  si falta algo). El Resumen trae la lista de pasos para saltar entre ellos. Si falta un dato al guardar se abre su
+  paso. Editar gasto abre con los pasos cerrados. El consejo «pagar por partes» sale plegado en una línea.
 - Solo interfaz: sin cambios en cálculos, reglas fiscales ni base de datos.
 
 ## Pagos al exterior con tasa elegida e impuesto asumido (2026-12-13)

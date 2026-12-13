@@ -8,18 +8,28 @@ import { Lightbulb, X } from "lucide-react";
  * usuario pulsa «Entendido»; eso se recuerda en esta computadora
  * (localStorage `mf.tip.<storageKey>`). Si se ocultó, queda un enlace
  * pequeño «Ver consejo» para volver a mostrarlo.
+ *
+ * Con `collapsed` (13-dic) sale plegado en una sola línea («💡 título — Ver cómo») y se abre al hacer clic,
+ * para que no ocupe espacio arriba del formulario.
  */
 export function DismissibleTip({
   storageKey,
   title,
   children,
+  collapsed = false,
 }: {
   storageKey: string;
   title: string;
   children: ReactNode;
+  collapsed?: boolean;
 }) {
+  const [expanded, setExpanded] = useState(!collapsed);
   const key = `mf.tip.${storageKey}`;
-  const stored = useSyncExternalStore(subscribe, () => read(key), () => false);
+  const stored = useSyncExternalStore(
+    subscribe,
+    () => read(key),
+    () => false,
+  );
   const [override, setOverride] = useState<boolean | null>(null);
   const hidden = override ?? stored;
 
@@ -45,6 +55,21 @@ export function DismissibleTip({
     );
   }
 
+  if (!expanded) {
+    return (
+      <button
+        type="button"
+        onClick={() => setExpanded(true)}
+        aria-expanded={false}
+        className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-md)] border border-brand-accent/30 bg-brand-accent-light px-3 py-1.5 text-sm text-brand-text hover:border-brand-accent/60"
+      >
+        <Lightbulb size={15} className="shrink-0 text-brand-accent" aria-hidden />
+        {title}
+        <span className="text-brand-accent">Ver cómo</span>
+      </button>
+    );
+  }
+
   return (
     <section
       role="note"
@@ -64,13 +89,24 @@ export function DismissibleTip({
         {title}
       </p>
       <div className="mt-1.5 text-sm text-brand-text">{children}</div>
-      <button
-        type="button"
-        onClick={() => setHidden(true)}
-        className="mt-2 rounded-[var(--radius-md)] bg-brand-surface px-3 py-1 text-xs font-medium text-brand-accent hover:bg-brand-surface-hover"
-      >
-        Entendido, no mostrar de nuevo
-      </button>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {collapsed && (
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            className="rounded-[var(--radius-md)] px-2 py-1 text-xs text-brand-muted hover:text-brand-text"
+          >
+            Plegar
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setHidden(true)}
+          className="rounded-[var(--radius-md)] bg-brand-surface px-3 py-1 text-xs font-medium text-brand-accent hover:bg-brand-surface-hover"
+        >
+          Entendido, no mostrar de nuevo
+        </button>
+      </div>
     </section>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatMoney } from "@/lib/utils/money";
 import { EXPENSE_FISCAL_STATUS_LABELS, EXPENSE_FISCAL_STATUS_TONE } from "@/features/fiscal/expense-labels";
@@ -15,12 +16,19 @@ export function ExpenseSummaryPanel({
   summary,
   payment,
   error,
+  steps,
+  current,
+  onGo,
   children,
 }: {
   summary: ExpenseFiscalSummary | null;
   /** Texto de cómo se paga (ej. «Se paga ahora con: Tarjeta QIK» o «Queda pendiente de pago»). */
   payment: string;
   error?: string | null;
+  /** Lista de pasos para saltar entre ellos (13-dic, pasos plegables). */
+  steps?: { n: number; title: string; done: boolean; warn: boolean }[];
+  current?: number | null;
+  onGo?: (n: number) => void;
   /** Botones (Crear gasto / Cancelar). */
   children: ReactNode;
 }) {
@@ -74,6 +82,40 @@ export function ExpenseSummaryPanel({
       </dl>
 
       <p className="rounded-[var(--radius-md)] bg-brand-surface-hover px-3 py-2 text-xs text-brand-muted">{payment}</p>
+
+      {steps && steps.length > 0 && (
+        <nav aria-label="Pasos del formulario">
+          <ol className="flex flex-col gap-0.5 text-sm">
+            {steps.map((st) => (
+              <li key={st.n}>
+                <button
+                  type="button"
+                  onClick={() => onGo?.(st.n)}
+                  aria-current={current === st.n ? "step" : undefined}
+                  className={`flex w-full items-center gap-2 rounded-[var(--radius-md)] px-2 py-1 text-left hover:bg-brand-surface-hover ${
+                    current === st.n ? "bg-brand-accent-light font-medium text-brand-text" : "text-brand-muted"
+                  }`}
+                >
+                  <span
+                    aria-hidden
+                    className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+                      st.warn
+                        ? "bg-brand-warning-bg text-brand-warning"
+                        : st.done
+                          ? "bg-brand-success-bg text-brand-success"
+                          : "bg-brand-accent-light text-brand-accent"
+                    }`}
+                  >
+                    {st.warn ? "!" : st.done ? <Check size={12} strokeWidth={3} /> : st.n}
+                  </span>
+                  <span className="truncate">{st.title}</span>
+                  {st.warn && <span className="ml-auto shrink-0 text-xs text-brand-warning">falta</span>}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )}
 
       {error && <p className="text-sm text-brand-danger">{error}</p>}
 
