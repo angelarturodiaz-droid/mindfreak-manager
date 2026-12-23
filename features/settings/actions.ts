@@ -30,6 +30,7 @@ export async function updateOrganizationAction(
     phone: String(formData.get("phone") ?? ""),
     email: String(formData.get("email") ?? ""),
     base_currency: String(formData.get("base_currency") ?? "DOP"),
+    quotation_start_number: String(formData.get("quotation_start_number") ?? "").replace(/^COT-/i, "").trim(),
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos." };
@@ -54,6 +55,7 @@ export async function updateOrganizationAction(
       phone: parsed.data.phone || null,
       email: parsed.data.email || null,
       base_currency: parsed.data.base_currency,
+      quotation_start_number: parsed.data.quotation_start_number,
     })
     .eq("id", companyId);
   if (error) return { error: error.message };
@@ -67,6 +69,7 @@ export async function updateOrganizationAction(
   });
 
   revalidatePath("/settings/organization");
+  revalidatePath("/quotations/new");
   return { error: null };
 }
 

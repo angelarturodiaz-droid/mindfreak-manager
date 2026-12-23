@@ -9,6 +9,13 @@ export const organizationSchema = z.object({
   email: z.string().trim().email("Correo inválido").optional().or(z.literal("")),
   // Código ISO de 3 letras; se valida contra el catálogo de monedas activas en la acción.
   base_currency: currencyCodeSchema.default("DOP"),
+  // 22-dic-2026 (migración 109): la próxima cotización sale desde este número. Vacío = último + 1.
+  quotation_start_number: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^\d+$/.test(v), "Escribe solo el número de la próxima cotización, sin letras ni decimales (ej. 135).")
+    .transform((v) => (v === "" ? null : Number(v)))
+    .refine((v) => v === null || (v >= 1 && v <= 999999), "El número de la próxima cotización debe estar entre 1 y 999999."),
 });
 
 export const systemSchema = z.object({

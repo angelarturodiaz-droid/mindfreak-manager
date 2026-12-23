@@ -20,6 +20,7 @@ import { buildBankDetails } from "@/features/banks/bank-details-server";
 import { parseBankDetails } from "@/features/banks/bank-details";
 import type { QuotationPdfData } from "@/lib/pdf/quotation-document";
 import { formatClientLocation, type ClientPlace } from "@/lib/geo/countries";
+import { nextQuotationNumber } from "./numbering";
 
 type PdfClientRow = ClientPlace & {
   name: string;
@@ -50,12 +51,14 @@ async function getPrimaryCompanyId(): Promise<string> {
  */
 async function generateQuotationNumber(companyId: string): Promise<string> {
   const supabase = await createSupabaseClient();
-  const { data } = await supabase.from("quotations").select("number").eq("company_id", companyId);
-  const maxNum = (data ?? []).reduce((max, row) => {
-    const n = parseInt(row.number.replace(/\D/g, ""), 10);
-    return Number.isFinite(n) && n > max ? n : max;
-  }, 0);
-  return `COT-${String(maxNum + 1).padStart(4, "0")}`;
+  const [{ data }, { data: company }] = await Promise.all([
+    supabase.from("quotations").select("number").eq("company_id", companyId),
+    supabase.from("companies").select("quotation_start_number").eq("id", companyId).maybeSingle(),
+  ]);
+  return nextQuotationNumber(
+    (data ?? []).map((row) => row.number as string),
+    (company as { quotation_start_number?: number | null } | null)?.quotation_start_number ?? null,
+  );
 }
 
 /** Recalcula y guarda los totales de la cotización a partir de sus líneas actuales. */

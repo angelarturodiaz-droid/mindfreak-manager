@@ -33,3 +33,11 @@ export async function getCompanyUsersWithRoles() {
   }
   return Array.from(byUser.values());
 }
+
+/** Número que tendrá la próxima cotización (para mostrarlo en Configuración → Datos de la empresa). */
+export async function getNextQuotationNumberPreview(startNumber: number | null): Promise<string> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("quotations").select("number");
+  const { nextQuotationNumber } = await import("@/features/quotations/numbering");
+  return nextQuotationNumber((data ?? []).map((r) => r.number as string), startNumber);
+}

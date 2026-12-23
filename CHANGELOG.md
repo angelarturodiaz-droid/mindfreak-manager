@@ -1,5 +1,13 @@
 # CHANGELOG — Mindfreak Manager
 
+## Próximo número de cotización (2026-12-22) — migración 109
+
+- Configuración → Datos de la empresa: sección **Numeración de cotizaciones** con «Próxima cotización desde el número».
+  La próxima cotización usa ese número o el siguiente al más alto existente, el que sea mayor. Vacío = como antes.
+  Muestra cuál sería la próxima. Para la salida: 135 → la primera cotización real será la COT-0135.
+- Migración 109 (no destructiva): `companies.quotation_start_number` (entero opcional, 1–999999).
+- `features/quotations/numbering.ts` con `nextQuotationNumber` (pruebas en `tests/unit/quotation-numbering.test.ts`).
+
 ## Formulario de gasto por pasos (2026-12-13)
 
 - Nuevo gasto en 4 pasos numerados (Qué es y a quién · Monto · Impuestos y retención · Pago) con **Resumen** fijo a la

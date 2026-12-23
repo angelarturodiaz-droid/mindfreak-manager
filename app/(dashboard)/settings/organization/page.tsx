@@ -1,9 +1,11 @@
-import { getCompany } from "@/features/settings/queries";
+import { getCompany, getNextQuotationNumberPreview } from "@/features/settings/queries";
 import { OrganizationForm } from "./organization-form";
 import { hasFinancialActivity, listCurrencies } from "@/features/currencies/queries";
 
 export default async function OrganizationSettingsPage() {
   const [company, currencies, locked] = await Promise.all([getCompany(), listCurrencies(true), hasFinancialActivity()]);
+  const startNumber = (company as { quotation_start_number?: number | null }).quotation_start_number ?? null;
+  const nextQuotation = await getNextQuotationNumberPreview(startNumber);
 
   return (
     <div>
@@ -14,6 +16,8 @@ export default async function OrganizationSettingsPage() {
         company={company}
         currencies={currencies.map((c) => ({ code: c.code, name: c.name }))}
         currencyLocked={locked}
+        quotationStartNumber={startNumber}
+        nextQuotation={nextQuotation}
       />
     </div>
   );

@@ -1526,3 +1526,12 @@ pulsa el botón.
   con todos los pasos cerrados. El consejo «pagar por partes» sale plegado («Ver cómo»).
 - Componentes: `components/ui/form-step.tsx` (paso numerado; `useSteps`, `useFormSnapshot`, `validateSteps`) y `components/fiscal/expense-summary-panel.tsx`
   (resumen); `ExpenseFiscalFields` avisa el resumen con `onSummary` y `ForeignRetentionBox` lo elegido con `onChange`.
+
+
+## Próximo número de cotización (22-dic-2026, migración 109)
+
+- **Configuración → Datos de la empresa → Numeración de cotizaciones → «Próxima cotización desde el número».**
+  Para seguir la numeración de antes del sistema. Decisión de salida: **135** (la primera cotización real será la
+  COT-0135). Se pone en el paso d11 de «Salida a producción», después de la limpieza.
+- Regla: próxima = el mayor entre (número más alto existente + 1) y el número escrito. Vacío = último + 1 (COT-0001 si
+  no hay ninguna). Las facturas no cambian: su número es el NCF / e-CF.
