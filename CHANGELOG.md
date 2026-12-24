@@ -1,5 +1,15 @@
 # CHANGELOG — Mindfreak Manager
 
+## Base de pruebas (2026-12-24)
+
+- Proyecto Supabase **mindfreak-pruebas** (gratis) y copia de la app en el Worker **mindfreak-pruebas**
+  (`wrangler.jsonc` → `env.pruebas`, despliegue con `--env pruebas`). La copia real no cambia.
+- `scripts/test-db/setup-pruebas.mjs`: aplica las migraciones a la base de pruebas vacía y copia solo la configuración
+  desde un respaldo descomprimido. Se niega a correr contra la base real. Instrucciones en `scripts/test-db/README.md`.
+- Franja «AMBIENTE DE PRUEBAS» y título «[PRUEBAS]» solo cuando la app está conectada a la base de pruebas.
+- Dependencia de desarrollo `postgres` (cliente de base de datos para el script).
+- Verificado: las 109 migraciones se aplican en una base vacía y dan la misma estructura que la base real.
+
 ## Próximo número de cotización (2026-12-22) — migración 109
 
 - Configuración → Datos de la empresa: sección **Numeración de cotizaciones** con «Próxima cotización desde el número».

@@ -1535,3 +1535,12 @@ pulsa el botón.
   COT-0135). Se pone en el paso d11 de «Salida a producción», después de la limpieza.
 - Regla: próxima = el mayor entre (número más alto existente + 1) y el número escrito. Vacío = último + 1 (COT-0001 si
   no hay ninguna). Las facturas no cambian: su número es el NCF / e-CF.
+
+
+## Base de pruebas (24-dic-2026)
+
+- **pruebas.mindfreakevents.com** es una copia gemela para probar cambios: misma app y estructura, datos inventados.
+  Arriba sale la franja naranja **«AMBIENTE DE PRUEBAS»**; el título de la pestaña empieza con «[PRUEBAS]». Nada de
+  lo que se haga ahí toca el sistema real. En pruebas no se puede declarar Go-Live (base marcada DEVELOPMENT).
+- Supabase `mindfreak-pruebas` (plan gratis: se pausa tras 7 días sin uso; se reactiva desde el panel).
+- Preparación y despliegue: `scripts/test-db/README.md`. Un push a `main` actualiza las dos copias (por ahora).

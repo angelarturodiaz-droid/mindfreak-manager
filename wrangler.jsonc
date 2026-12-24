@@ -18,5 +18,19 @@
 			"binding": "WORKER_SELF_REFERENCE",
 			"service": "mindfreak-manager"
 		}
-	]
+	],
+	// Copia de PRUEBAS (24-dic-2026): Worker aparte «mindfreak-pruebas», conectado a la base de pruebas.
+	// Se despliega con `npx opennextjs-cloudflare deploy --env pruebas`. Sus variables y secretos viven en el panel
+	// de Cloudflare de ESE Worker (nunca aquí). La copia real no cambia.
+	"env": {
+		"pruebas": {
+			"name": "mindfreak-pruebas",
+			"services": [
+				{
+					"binding": "WORKER_SELF_REFERENCE",
+					"service": "mindfreak-pruebas"
+				}
+			]
+		}
+	}
 }
