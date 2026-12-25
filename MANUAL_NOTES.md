@@ -1543,7 +1543,11 @@ pulsa el botón.
   Arriba sale la franja naranja **«AMBIENTE DE PRUEBAS»**; el título de la pestaña empieza con «[PRUEBAS]». Nada de
   lo que se haga ahí toca el sistema real. En pruebas no se puede declarar Go-Live (base marcada DEVELOPMENT).
 - Supabase `mindfreak-pruebas` (plan gratis: se pausa tras 7 días sin uso; se reactiva desde el panel).
-- Preparación y despliegue: `scripts/test-db/README.md`. Un push a `main` actualiza las dos copias (por ahora).
+- Preparación y despliegue: `scripts/test-db/README.md`.
+- **Pushes separados (desde el 25-dic):** el Worker de pruebas sigue la rama `pruebas` y el real la rama `main`.
+  1. `git push origin main:pruebas` → se actualiza solo pruebas; se prueba ahí.
+  2. `git push origin main` → se actualiza el real.
+  En los dos Workers, «Builds for Preview branches» apagado.
 
 
 ## Enlace para compartir por el dominio propio (25-dic-2026, migración 110)
@@ -1561,3 +1565,14 @@ pulsa el botón.
 - Actualizadas por seguridad (Next.js 16.5.3 y otras). Quedan 5 avisos de herramientas de desarrollo sin impacto en
   la app publicada. **No usar `npm audit fix --force`**: cambia versiones mayores y puede romper la compilación.
 - Después de traer este cambio a la Mac, correr `npm install` para que la carpeta local quede igual.
+
+
+## Limpieza del Go-Live: arreglo y ensayo (25-dic-2026, migración 111)
+
+- Ensayo completo en la base de pruebas. El primer intento falló con «DELETE requires a WHERE clause»: Supabase
+  rechaza borrar una tabla entera sin condición y la línea de los intentos de entrada estaba escrita así. Como todo
+  va en una sola transacción, no se borró nada.
+- Migración 111 (no destructiva): reemplaza `golive_execute` igual que en la 104, con esa línea como `where true`.
+  Aplicada en pruebas y en la real. No hay otra línea así en las migraciones.
+- Segundo intento: 23 registros y 2 de 2 archivos borrados, sin huérfanos, configuración intacta, COT-0135 como
+  próxima cotización; Paso 3 todo en verde. La base de pruebas volvió a DEVELOPMENT.

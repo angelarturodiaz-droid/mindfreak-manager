@@ -1,5 +1,13 @@
 # CHANGELOG — Mindfreak Manager
 
+## Arreglo de la limpieza del Go-Live (2026-12-25) — migración 111
+
+- El ensayo en la base de pruebas encontró que el Paso 2 fallaba con «DELETE requires a WHERE clause» (Supabase no
+  acepta un DELETE sin WHERE): `delete from public.auth_login_attempts;` pasa a `... where true`. La función
+  `golive_execute` queda igual en todo lo demás. Aplicada en pruebas y en la real.
+- Segundo ensayo correcto (Paso 3 en verde, COT-0135). Ayuda: la numeración de cotizaciones no vuelve a 0001.
+- Documentado el flujo de pushes separados (`main:pruebas` y luego `main`).
+
 ## Revisión de seguridad de dependencias (2026-12-25)
 
 - `npm audit`: de 32 avisos (3 críticos, 10 altos) a 5 (1 bajo, 4 moderados), sin `--force`.

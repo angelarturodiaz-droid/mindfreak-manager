@@ -43,4 +43,17 @@ Worker nuevo **mindfreak-pruebas** conectado al mismo repositorio:
 - Dominio: `pruebas.mindfreakevents.com`. En Turnstile, agregar ese dominio al widget.
 - Supabase (pruebas) → Authentication → URL Configuration: Site URL y Redirect URL con `https://pruebas.mindfreakevents.com`.
 
-Por ahora un push a `main` despliega las dos copias. Más adelante se separan (pruebas primero).
+Rama de producción del Worker **mindfreak-pruebas**: `pruebas` (Settings → Build → Branch control), con «Builds for
+Preview branches» apagado. Así cada cambio va primero a pruebas:
+
+```
+git push origin main:pruebas   # 1) solo pruebas
+git push origin main           # 2) después de probar, el real
+```
+
+## 4. Ensayo de la limpieza del Go-Live
+
+Para ensayar Configuración → Preparar Go-Live en pruebas, la base se marca PRODUCTION solo durante el ensayo y luego
+se devuelve a DEVELOPMENT (`update public.system_environment set environment = 'DEVELOPMENT';`). Nunca pulsar
+«Declarar Go-Live» en pruebas. Ensayo hecho el 25-dic-2026: encontró el error de la migración 111 y luego salió todo
+en verde.
