@@ -1,5 +1,16 @@
 # CHANGELOG — Mindfreak Manager
 
+## Enlace para compartir por el dominio propio (2026-12-25) — migración 110
+
+- Cotizaciones, facturas y e-CF de la DGII: el enlace para el cliente pasa de `…supabase.co/storage/…` a
+  `<dominio>/d/COT-0135-<código>`. La ruta pública `/d/[slug]` entrega el PDF desde la app (el cliente no ve Supabase).
+- Vence en **30 días** (antes 7) y se puede **Desactivar** (página «Este enlace ya no está disponible»). `?descargar=1`
+  lo baja como archivo. Auditoría al desactivar.
+- Migración 110 (no destructiva): tabla `share_links` con RLS por empresa y función `resolve_share_link(token)`
+  (security definer, solo devuelve enlaces vigentes cuyo PDF sigue registrado). Sin llave de servicio.
+- `features/share-links/` (core + acción de desactivar), `components/share/share-link-box.tsx`, pruebas
+  `tests/unit/share-links.test.ts`.
+
 ## Base de pruebas (2026-12-24)
 
 - Proyecto Supabase **mindfreak-pruebas** (gratis) y copia de la app en el Worker **mindfreak-pruebas**

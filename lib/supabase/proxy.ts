@@ -56,6 +56,7 @@ export async function updateSession(request: NextRequest) {
     path === "/auth/confirm" ||
     path.startsWith("/encuesta/") ||
     path.startsWith("/legal/") ||
+    path.startsWith("/d/") || // enlaces para compartir PDFs (migración 110): sin sesión, solo si están vigentes
     path === "/api/cron/reminders";
 
   // Sin sesión intentando entrar a una ruta protegida -> /login

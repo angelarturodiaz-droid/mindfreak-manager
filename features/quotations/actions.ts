@@ -21,6 +21,7 @@ import { parseBankDetails } from "@/features/banks/bank-details";
 import type { QuotationPdfData } from "@/lib/pdf/quotation-document";
 import { formatClientLocation, type ClientPlace } from "@/lib/geo/countries";
 import { nextQuotationNumber } from "./numbering";
+import { createShareLink, type ShareLinkResult } from "@/features/share-links/core";
 
 type PdfClientRow = ClientPlace & {
   name: string;
@@ -687,7 +688,7 @@ export async function getQuotationPdfDataAction(
 export async function uploadQuotationPdfAction(
   quotationId: string,
   pdfBase64: string,
-): Promise<{ url: string | null; error: string | null }> {
+): Promise<ShareLinkResult> {
   await requirePermission("quotations.view");
 
   const supabase = await createSupabaseClient();
@@ -743,15 +744,15 @@ export async function uploadQuotationPdfAction(
     await supabase.from("documents").insert(docRow);
   }
 
-  const { data: signed, error: signError } = await supabase.storage
-    .from("documents")
-    .createSignedUrl(path, 60 * 60 * 24 * 7); // 7 días
-
-  if (signError || !signed) {
-    return { url: null, error: signError?.message ?? "No se pudo generar el link." };
-  }
-
-  return { url: signed.signedUrl, error: null };
+  // Enlace por el dominio propio (migración 110): /d/COT-0135-<código>, vence en 30 días y se puede desactivar.
+  return createShareLink(supabase, {
+    companyId,
+    entityType: "quotation",
+    entityId: quotationId,
+    label: quotation.number,
+    fileName: `${quotation.number}.pdf`,
+    storagePath: path,
+  });
 }
 
 /**

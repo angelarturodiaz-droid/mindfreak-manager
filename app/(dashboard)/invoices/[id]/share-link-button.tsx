@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { FileDown, Link2, Download } from "lucide-react";
+import { FileDown } from "lucide-react";
 import { getInvoicePdfDataAction, uploadInvoicePdfAction } from "@/features/invoices/actions";
 import { getEcfShareLinkAction } from "@/features/invoices/ecf-files";
 import { Button } from "@/components/ui/button";
+import { ShareLinkBox } from "@/components/share/share-link-box";
+import type { ShareLinkResult } from "@/features/share-links/core";
 import { toast } from "@/components/ui/toaster";
 
 // Cloudflare Workers no soporta la compilación dinámica de WASM que usa
@@ -33,7 +35,8 @@ export function InvoiceShareLinkButton({
   ecfPdfAttached?: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
-  const [url, setUrl] = useState<string | null>(null);
+  const [link, setLink] = useState<ShareLinkResult | null>(null);
+  const url = link?.url ?? null;
   const [which, setWhich] = useState<"dgii" | "interna" | null>(null);
 
   function handleDgii() {
@@ -44,7 +47,7 @@ export function InvoiceShareLinkButton({
         return;
       }
       setWhich("dgii");
-      setUrl(res.url);
+      setLink(res);
     });
   }
 
@@ -81,7 +84,7 @@ export function InvoiceShareLinkButton({
         return;
       }
       setWhich(electronic ? "interna" : null);
-      setUrl(result.url);
+      setLink(result);
     });
   }
 
@@ -136,33 +139,7 @@ export function InvoiceShareLinkButton({
           {which === "dgii" ? "Enlace al e-CF de la DGII (el comprobante válido)." : "Copia interna: no la envíes al cliente como factura."}
         </span>
       )}
-      {url && (
-        <div className="flex items-center gap-2 text-sm">
-          <a href={url} target="_blank" rel="noreferrer" download>
-            <Button type="button" variant="secondary" size="sm" icon={<Download size={14} />}>
-              Descargar PDF
-            </Button>
-          </a>
-          <input
-            readOnly
-            value={url}
-            className="w-72 rounded-[var(--radius-md)] border border-brand-border bg-brand-surface px-2 py-1 text-xs text-brand-muted"
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            icon={<Link2 size={14} />}
-            onClick={() => {
-              navigator.clipboard.writeText(url);
-              toast.success("Link copiado");
-            }}
-          >
-            Copiar
-          </Button>
-          <span className="text-xs text-brand-muted">(vence en 7 días)</span>
-        </div>
-      )}
+      {link?.url && <ShareLinkBox key={link.linkId ?? link.url} link={link} />}
     </div>
   );
 }

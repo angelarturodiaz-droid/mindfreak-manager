@@ -1,5 +1,7 @@
 "use server";
 
+import { createShareLink, type ShareLinkResult } from "@/features/share-links/core";
+
 /**
  * 5b (ajuste 4-nov) — El e-CF que genera el Facturador Gratuito de la DGII (PDF y XML) se adjunta a la factura
  * del ERP para que los dos sistemas queden iguales. Se guarda en `documents` con entity_type 'invoice_ecf'
@@ -102,12 +104,12 @@ export async function attachEcfFileAction(invoiceId: string, _prev: EcfFileState
 }
 
 /** Enlace (7 días) al PDF del e-CF de la DGII más reciente, para enviarlo al cliente. */
-export async function getEcfShareLinkAction(invoiceId: string): Promise<{ url: string | null; error: string | null }> {
+export async function getEcfShareLinkAction(invoiceId: string): Promise<ShareLinkResult> {
   await requirePermission("invoices.view");
   const supabase = await createSupabaseClient();
   const { data: doc } = await supabase
     .from("documents")
-    .select("storage_path")
+    .select("storage_path, company_id, file_name")
     .eq("entity_type", "invoice_ecf")
     .eq("entity_id", invoiceId)
     .eq("mime_type", "application/pdf")
@@ -115,9 +117,17 @@ export async function getEcfShareLinkAction(invoiceId: string): Promise<{ url: s
     .limit(1)
     .maybeSingle();
   if (!doc) return { url: null, error: "Esta factura todavía no tiene el PDF del e-CF de la DGII adjunto." };
-  const { data, error } = await supabase.storage.from("documents").createSignedUrl(doc.storage_path, 60 * 60 * 24 * 7);
-  if (error || !data) return { url: null, error: error?.message ?? "No se pudo generar el enlace." };
-  return { url: data.signedUrl, error: null };
+  const { data: inv } = await supabase.from("invoices").select("number, e_ncf").eq("id", invoiceId).maybeSingle();
+  const label = (inv as { e_ncf?: string | null } | null)?.e_ncf || inv?.number || "e-CF";
+  // Enlace por el dominio propio (migración 110), 30 días, se puede desactivar.
+  return createShareLink(supabase, {
+    companyId: doc.company_id as string,
+    entityType: "invoice",
+    entityId: invoiceId,
+    label,
+    fileName: (doc.file_name as string | null) || `${label}.pdf`,
+    storagePath: doc.storage_path as string,
+  });
 }
 
 const CORRECTION_ERRORS: Record<string, string> = {

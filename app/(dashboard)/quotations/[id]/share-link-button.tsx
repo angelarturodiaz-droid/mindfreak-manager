@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { FileDown, Link2, Download } from "lucide-react";
+import { FileDown } from "lucide-react";
 import { getQuotationPdfDataAction, uploadQuotationPdfAction } from "@/features/quotations/actions";
 import { Button } from "@/components/ui/button";
+import { ShareLinkBox } from "@/components/share/share-link-box";
+import type { ShareLinkResult } from "@/features/share-links/core";
 import { toast } from "@/components/ui/toaster";
 
 // El render del PDF (`pdf()`) se hace en el navegador — Cloudflare Workers
@@ -23,7 +25,8 @@ async function blobToBase64(blob: Blob): Promise<string> {
 
 export function ShareLinkButton({ quotationId }: { quotationId: string }) {
   const [isPending, startTransition] = useTransition();
-  const [url, setUrl] = useState<string | null>(null);
+  const [link, setLink] = useState<ShareLinkResult | null>(null);
+  const url = link?.url ?? null;
 
   function handleGenerate() {
     startTransition(async () => {
@@ -47,7 +50,7 @@ export function ShareLinkButton({ quotationId }: { quotationId: string }) {
         toast.error(result.error ?? "No se pudo subir el PDF.");
         return;
       }
-      setUrl(result.url);
+      setLink(result);
     });
   }
 
@@ -64,33 +67,7 @@ export function ShareLinkButton({ quotationId }: { quotationId: string }) {
         Generar PDF / Link para compartir
       </Button>
 
-      {url && (
-        <div className="flex items-center gap-2 text-sm">
-          <a href={url} target="_blank" rel="noreferrer" download>
-            <Button type="button" variant="secondary" size="sm" icon={<Download size={14} />}>
-              Descargar PDF
-            </Button>
-          </a>
-          <input
-            readOnly
-            value={url}
-            className="w-72 rounded-[var(--radius-md)] border border-brand-border bg-brand-surface px-2 py-1 text-xs text-brand-muted"
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            icon={<Link2 size={14} />}
-            onClick={() => {
-              navigator.clipboard.writeText(url);
-              toast.success("Link copiado");
-            }}
-          >
-            Copiar
-          </Button>
-          <span className="text-xs text-brand-muted">(vence en 7 días)</span>
-        </div>
-      )}
+      {link?.url && <ShareLinkBox key={link.linkId ?? link.url} link={link} />}
     </div>
   );
 }

@@ -1544,3 +1544,13 @@ pulsa el botón.
   lo que se haga ahí toca el sistema real. En pruebas no se puede declarar Go-Live (base marcada DEVELOPMENT).
 - Supabase `mindfreak-pruebas` (plan gratis: se pausa tras 7 días sin uso; se reactiva desde el panel).
 - Preparación y despliegue: `scripts/test-db/README.md`. Un push a `main` actualiza las dos copias (por ahora).
+
+
+## Enlace para compartir por el dominio propio (25-dic-2026, migración 110)
+
+- **Generar PDF / Link para compartir** (cotizaciones y facturas) y **Compartir e-CF de la DGII** dan un enlace como
+  `business.mindfreakevents.com/d/COT-0135-<código>` (en pruebas, `pruebas.mindfreakevents.com/d/…`).
+- Vence en 30 días; al lado se ve «Vence el …». **Desactivar** lo apaga al instante (el PDF no se borra).
+- Técnico: tabla `share_links` (guarda el enlace firmado de Storage, creado con la sesión del usuario) y función
+  pública `resolve_share_link`; la ruta `/d/[slug]` es pública en `lib/supabase/proxy.ts`. Los enlaces viejos de
+  Supabase que ya se enviaron siguen funcionando hasta sus 7 días.

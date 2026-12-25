@@ -1,5 +1,7 @@
 "use server";
 
+import { createShareLink, type ShareLinkResult } from "@/features/share-links/core";
+
 import { UNITS } from "@/lib/dgii/catalogs";
 
 import { DOC_PREFIX, nextDocNumber } from "@/lib/utils/doc-number";
@@ -759,7 +761,7 @@ export async function getInvoicePdfDataAction(
 export async function uploadInvoicePdfAction(
   invoiceId: string,
   pdfBase64: string,
-): Promise<{ url: string | null; error: string | null }> {
+): Promise<ShareLinkResult> {
   await requirePermission("invoices.view");
 
   const supabase = await createSupabaseClient();
@@ -810,15 +812,15 @@ export async function uploadInvoicePdfAction(
     await supabase.from("documents").insert(docRow);
   }
 
-  const { data: signed, error: signError } = await supabase.storage
-    .from("documents")
-    .createSignedUrl(path, 60 * 60 * 24 * 7);
-
-  if (signError || !signed) {
-    return { url: null, error: signError?.message ?? "No se pudo generar el link." };
-  }
-
-  return { url: signed.signedUrl, error: null };
+  // Enlace por el dominio propio (migración 110): /d/FAC-…-<código>, vence en 30 días y se puede desactivar.
+  return createShareLink(supabase, {
+    companyId,
+    entityType: "invoice",
+    entityId: invoiceId,
+    label: invoice.number,
+    fileName: `${invoice.number}.pdf`,
+    storagePath: path,
+  });
 }
 
 /**
