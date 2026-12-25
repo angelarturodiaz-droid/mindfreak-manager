@@ -1554,3 +1554,10 @@ pulsa el botón.
 - Técnico: tabla `share_links` (guarda el enlace firmado de Storage, creado con la sesión del usuario) y función
   pública `resolve_share_link`; la ruta `/d/[slug]` es pública en `lib/supabase/proxy.ts`. Los enlaces viejos de
   Supabase que ya se enviaron siguen funcionando hasta sus 7 días.
+
+
+## Dependencias (25-dic-2026)
+
+- Actualizadas por seguridad (Next.js 16.5.3 y otras). Quedan 5 avisos de herramientas de desarrollo sin impacto en
+  la app publicada. **No usar `npm audit fix --force`**: cambia versiones mayores y puede romper la compilación.
+- Después de traer este cambio a la Mac, correr `npm install` para que la carpeta local quede igual.

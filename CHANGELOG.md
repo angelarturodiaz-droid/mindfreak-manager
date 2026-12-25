@@ -1,5 +1,14 @@
 # CHANGELOG — Mindfreak Manager
 
+## Revisión de seguridad de dependencias (2026-12-25)
+
+- `npm audit`: de 32 avisos (3 críticos, 10 altos) a 5 (1 bajo, 4 moderados), sin `--force`.
+- Next.js 16.3.4 → **16.5.3** (y eslint-config-next), @opennextjs/cloudflare 1.21.2, wrangler 4.177, zod 4.6.7,
+  papaparse 5.7.2, nodemailer 10.6.11, vitest 5.1.2, vite 8.4.6 y dependencias indirectas (undici, ws, body-parser…).
+- Quedan solo herramientas de compilación/desarrollo sin arreglo compatible: esbuild (servidor de desarrollo en
+  Windows) y terser (dentro de @opennextjs). No llegan a la app publicada.
+- Verificado: tipos, eslint, 267 pruebas y la compilación completa de Cloudflare (`opennextjs-cloudflare build`).
+
 ## Enlace para compartir por el dominio propio (2026-12-25) — migración 110
 
 - Cotizaciones, facturas y e-CF de la DGII: el enlace para el cliente pasa de `…supabase.co/storage/…` a
