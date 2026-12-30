@@ -13,8 +13,10 @@ import {
   SUPPLIER_IMPORT_MAX_ROWS,
   validateSupplierRows,
   type ImportCatalogs,
+  type SupplierImportRecord,
   type SupplierImportRow,
 } from "./import";
+import { bulkInsertWithChildren, type BulkItem } from "@/lib/utils/bulk-insert";
 
 const NO_PERMISSION = "No tienes permiso para crear proveedores.";
 const MAX_CELLS = (SUPPLIER_IMPORT_MAX_ROWS + 1) * 40;
@@ -93,32 +95,36 @@ export async function commitSupplierImportAction(rows: string[][], fileName: str
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const failed: { row: number; name: string; error: string }[] = [];
-  let imported = 0;
   const now = new Date().toISOString();
 
+  // Todo en bloque (2 llamadas por cada 200 filas): fila por fila se pasaba del límite de llamadas de Cloudflare.
+  const items: BulkItem<Record<string, unknown>, NonNullable<SupplierImportRecord["contact"]>>[] = [];
   for (const r of v.results) {
     if (!r.record) continue;
     const { contact, ...rec } = r.record;
-    const { data, error } = await supabase
-      .from("suppliers")
-      .insert({
+    items.push({
+      row: r.row,
+      name: r.name,
+      parent: {
         company_id: companyId,
         ...rec,
         fiscal_reviewed_at: rec.supplier_kind && rec.fiscal_condition ? now : null,
         created_by: user?.id,
-      })
-      .select("id")
-      .single();
-    if (error || !data) {
-      failed.push({ row: r.row, name: r.name, error: error?.message ?? "No se pudo guardar." });
-      continue;
-    }
-    imported++;
-    if (contact) {
-      await supabase.from("supplier_contacts").insert({ supplier_id: data.id, company_id: companyId, ...contact, is_primary: true });
-    }
+      },
+      children: contact ? [contact] : [],
+    });
   }
+  const { imported, failed, childFailed } = await bulkInsertWithChildren(items, {
+    insertParents: (list) => supabase.from("suppliers").insert(list, { defaultToNull: false }),
+    insertChildren: (list) =>
+      supabase
+        .from("supplier_contacts")
+        .insert(
+          list.map(({ parentId, child }) => ({ supplier_id: parentId, company_id: companyId, ...child, is_primary: true })),
+          { defaultToNull: false },
+        ),
+  });
+  for (const c of childFailed) failed.push({ row: c.row, name: c.name, error: `Se guardó el proveedor, pero no su contacto: ${c.error}` });
 
   const skipped = v.results.filter((r) => r.status === "error");
   const errorCount = skipped.length + failed.length;

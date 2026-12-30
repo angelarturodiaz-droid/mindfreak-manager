@@ -1576,3 +1576,14 @@ pulsa el botón.
   Aplicada en pruebas y en la real. No hay otra línea así en las migraciones.
 - Segundo intento: 23 registros y 2 de 2 archivos borrados, sin huérfanos, configuración intacta, COT-0135 como
   próxima cotización; Paso 3 todo en verde. La base de pruebas volvió a DEVELOPMENT.
+
+
+## Importaciones en bloque (29-dic-2026)
+
+- En Cloudflare (plan gratis) una acción puede hacer como máximo **50 llamadas** a la base de datos. La importación
+  de clientes guardaba fila por fila y se cortaba cerca de la fila 23 (visto en el ensayo en pruebas; en la Mac con
+  `npm run dev` no pasa porque no hay límite).
+- Ahora Clientes y Proveedores/Directorio guardan todo en bloque (`lib/utils/bulk-insert.ts`): ~8 llamadas por
+  importación aunque sean cientos de filas. Los ids se generan en la app para enlazar los contactos.
+- Regla para lo que venga: en acciones del servidor no hacer llamadas a la base dentro de un ciclo por fila.
+

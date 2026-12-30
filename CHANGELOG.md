@@ -1,5 +1,14 @@
 # CHANGELOG — Mindfreak Manager
 
+## Importaciones en bloque (2026-12-29)
+
+- El ensayo de la importación de clientes en pruebas se cortó en la fila 23 («This page couldn't load»): Cloudflare
+  (plan gratis) permite 50 llamadas a la base por acción y se guardaba fila por fila (cliente + contactos).
+- Clientes y Proveedores/Directorio → Importar desde Excel ahora guardan en bloque: una llamada para todos los
+  registros y otra para todos los contactos (por cada 200 filas). Si un bloque falla, se reintenta fila por fila y se
+  informa cuál falló; si no se guarda un contacto, se avisa en el resultado.
+- `lib/utils/bulk-insert.ts` + pruebas `tests/unit/bulk-insert.test.ts`. Sin migración ni cambios en los datos.
+
 ## Arreglo de la limpieza del Go-Live (2026-12-25) — migración 111
 
 - El ensayo en la base de pruebas encontró que el Paso 2 fallaba con «DELETE requires a WHERE clause» (Supabase no

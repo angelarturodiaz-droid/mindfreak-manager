@@ -9,7 +9,14 @@ import { createClient as createSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserCompanyIds, hasPermission } from "@/lib/auth/permissions";
 import { logAudit } from "@/lib/audit/log";
 import { buildWorkbook } from "@/lib/xlsx/workbook";
-import { CLIENT_IMPORT_MAX_ROWS, clientTemplateSheets, validateClientRows, type ClientImportRow } from "./import";
+import { bulkInsertWithChildren, type BulkItem } from "@/lib/utils/bulk-insert";
+import {
+  CLIENT_IMPORT_MAX_ROWS,
+  clientTemplateSheets,
+  validateClientRows,
+  type ClientImportRecord,
+  type ClientImportRow,
+} from "./import";
 
 const NO_PERMISSION = "No tienes permiso para importar clientes.";
 const MAX_CELLS = (CLIENT_IMPORT_MAX_ROWS + 1) * 40;
@@ -77,26 +84,21 @@ export async function commitClientImportAction(
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const failed: { row: number; name: string; error: string }[] = [];
-  let imported = 0;
-
+  // Todo en bloque (2 llamadas por cada 200 filas): fila por fila se pasaba del límite de llamadas de Cloudflare.
+  const items: BulkItem<Record<string, unknown>, ClientImportRecord["contacts"][number]>[] = [];
   for (const r of v.results) {
     if (!r.record) continue;
     const { contacts, ...rec } = r.record;
-    const { data, error } = await supabase
-      .from("clients")
-      .insert({ company_id: companyId, ...rec, created_by: user?.id })
-      .select("id")
-      .single();
-    if (error || !data) {
-      failed.push({ row: r.row, name: r.name, error: error?.message ?? "No se pudo guardar." });
-      continue;
-    }
-    imported++;
-    if (contacts.length) {
-      await supabase.from("client_contacts").insert(contacts.map((c) => ({ ...c, client_id: data.id, company_id: companyId })));
-    }
+    items.push({ row: r.row, name: r.name, parent: { company_id: companyId, ...rec, created_by: user?.id }, children: contacts });
   }
+  const { imported, failed, childFailed } = await bulkInsertWithChildren(items, {
+    insertParents: (list) => supabase.from("clients").insert(list, { defaultToNull: false }),
+    insertChildren: (list) =>
+      supabase
+        .from("client_contacts")
+        .insert(list.map(({ parentId, child }) => ({ ...child, client_id: parentId, company_id: companyId })), { defaultToNull: false }),
+  });
+  for (const c of childFailed) failed.push({ row: c.row, name: c.name, error: `Se guardó el cliente, pero no sus contactos: ${c.error}` });
 
   const skipped = v.results.filter((r) => r.status === "error");
   const errorCount = skipped.length + failed.length;
